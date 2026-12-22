@@ -207,6 +207,7 @@ export class Game {
     this.updateNoiseMeter();
     this.updateSporeDrift();
     this.updatePuzzleProgress();
+    this.updateTimerAndContaminationHud();
     this.updatePlayer(dt);
     this.updateContamination();
     this.updateSentry(dt);
@@ -275,6 +276,26 @@ export class Game {
     this.player.x = this.width / 2;
     this.player.y = 445;
     this.createBotanicals();
+  }
+
+  updateTimerAndContaminationHud() {
+    const timerEl = document.getElementById("stat-timer");
+    if (timerEl) {
+      const mins = String(Math.floor(this.time / 60)).padStart(2, "0");
+      const secs = String(Math.floor(this.time % 60)).padStart(2, "0");
+      timerEl.textContent = `⏱ ${mins}:${secs}`;
+    }
+
+    const contamEl = document.getElementById("stat-contamination");
+    if (contamEl) {
+      if (this.contaminationTimer > 0) {
+        contamEl.textContent = `☣ ${Math.ceil(this.contaminationTimer)}s`;
+        contamEl.style.color = "#c77dff";
+      } else {
+        contamEl.textContent = "☣ Clear";
+        contamEl.style.color = "";
+      }
+    }
   }
 
   updateSporeDrift() {
