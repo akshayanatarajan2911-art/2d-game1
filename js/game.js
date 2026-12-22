@@ -22,6 +22,7 @@ export class Game {
     this.currentSectionId = "atrium";
     this.transitionCooldown = 0;
     this.adjustCooldown = 0;
+    this.noiseLevel = 0;
   }
 
   defineSections() {
@@ -34,6 +35,7 @@ export class Game {
         fernRatio: 0.75,
         waterStation: { x: 260, y: 425, label: "Mossy Fountain" },
         waterClock: { x: 185, y: 395, level: 0.85, cycleDuration: 24, label: "Grotto Clepsydra" },
+        sentry: { x: 480, y: 410, minY: 375, maxY: 505, dir: 1, speed: 55, alert: false },
         vessels: [
           { x: 120, y: 465, shape: "amphora", level: 0.25, target: 0.75, label: "Fern Amphora" },
           { x: 315, y: 475, shape: "flask", level: 0.5, target: 0.5, label: "Moss Flask" },
@@ -50,6 +52,7 @@ export class Game {
         fernRatio: 0.35,
         waterStation: { x: 480, y: 400, label: "Central Water Basin" },
         waterClock: { x: 555, y: 395, level: 1.0, cycleDuration: 30, label: "Atrium Clepsydra" },
+        sentry: { x: 480, y: 420, minY: 375, maxY: 505, dir: 1, speed: 60, alert: false },
         vessels: [
           { x: 410, y: 475, shape: "chalice", level: 0.0, target: 0.5, label: "Sunlit Chalice" },
           { x: 550, y: 475, shape: "amphora", level: 0.75, target: 0.25, label: "Atrium Amphora" },
@@ -67,6 +70,7 @@ export class Game {
         fernRatio: 0.2,
         waterStation: { x: 690, y: 425, label: "Orchid Mist Station" },
         waterClock: { x: 775, y: 395, level: 0.7, cycleDuration: 20, label: "Pavilion Clepsydra" },
+        sentry: { x: 480, y: 400, minY: 375, maxY: 505, dir: -1, speed: 65, alert: false },
         vessels: [
           { x: 645, y: 475, shape: "flask", level: 0.25, target: 1.0, label: "Orchid Flask" },
           { x: 835, y: 465, shape: "chalice", level: 0.5, target: 0.75, label: "Golden Chalice" },
@@ -95,6 +99,7 @@ export class Game {
 
     this.canvas.addEventListener("mousedown", () => {
       this.mouse.down = true;
+      this.noiseLevel = Math.min(100, this.noiseLevel + 20);
       this.ripples.push({ x: this.mouse.x, y: this.mouse.y, r: 4, alpha: 0.7 });
     });
 
@@ -168,7 +173,9 @@ export class Game {
     this.time += dt;
     if (this.transitionCooldown > 0) this.transitionCooldown -= dt;
     if (this.adjustCooldown > 0) this.adjustCooldown = Math.max(0, this.adjustCooldown - dt);
+    this.noiseLevel = Math.max(0, this.noiseLevel - 18 * dt);
     this.updatePlayer(dt);
+    this.updateSentry(dt);
     this.updateWaterClocks(dt);
     this.updateGateTimers(dt);
     this.checkGatesAndStations();
@@ -217,6 +224,37 @@ export class Game {
       // Keep player within the conservatory floor bounds
       this.player.x = Math.max(24, Math.min(this.width - 24, this.player.x));
       this.player.y = Math.max(360, Math.min(this.height - 20, this.player.y));
+      this.noiseLevel = Math.min(100, this.noiseLevel + 12 * dt);
+    }
+  }
+
+  updateSentry(dt) {
+    const s = this.sections[this.currentSectionId].sentry;
+    if (this.noiseLevel >= 65) {
+      s.alert = true;
+    } else if (this.noiseLevel < 35) {
+      s.alert = false;
+    }
+
+    if (s.alert) {
+      const dx = this.player.x - s.x;
+      const dy = this.player.y - s.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 32) {
+        s.x += (dx / dist) * (s.speed * 1.35) * dt;
+        s.y += (dy / dist) * (s.speed * 1.35) * dt;
+      }
+    } else {
+      // Return smoothly toward central walkway x=480 and patrol up/down
+      s.x += (480 - s.x) * 2 * dt;
+      s.y += s.dir * s.speed * dt;
+      if (s.y >= s.maxY) {
+        s.y = s.maxY;
+        s.dir = -1;
+      } else if (s.y <= s.minY) {
+        s.y = s.minY;
+        s.dir = 1;
+      }
     }
   }
 
@@ -265,6 +303,7 @@ export class Game {
     if (delta > 0 && Math.hypot(this.player.x - wc.x, this.player.y - wc.y) < 55) {
       wc.level = 1.0;
       this.adjustCooldown = 0.45;
+      this.noiseLevel = Math.min(100, this.noiseLevel + 35);
       this.ripples.push({ x: wc.x, y: wc.y - 20, r: 6, alpha: 0.9 });
       return;
     }
@@ -273,6 +312,7 @@ export class Game {
       if (Math.hypot(this.player.x - v.x, this.player.y - v.y) < 48) {
         v.level = Math.max(0, Math.min(1, Math.round((v.level + delta) * 100) / 100));
         this.adjustCooldown = 0.45;
+        this.noiseLevel = Math.min(100, this.noiseLevel + 35);
         this.ripples.push({ x: v.x, y: v.y - 14, r: 5, alpha: 0.85 });
         return;
       }
@@ -346,6 +386,7 @@ export class Game {
     this.renderWaterClock();
     this.renderVessels();
     this.renderPlantsAndFlowers();
+    this.renderSentry();
     this.renderPlayer();
     this.renderMotes();
     this.renderCursor();
@@ -706,6 +747,44 @@ export class Game {
         ctx.arc(topX, topY, 3.2, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+  }
+
+  renderSentry() {
+    const { ctx, time } = this;
+    const s = this.sections[this.currentSectionId].sentry;
+    const bob = Math.abs(Math.sin(time * 7)) * 2;
+    const x = s.x;
+    const y = s.y - bob;
+
+    // Shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.beginPath();
+    ctx.ellipse(s.x, s.y + 4, 13, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brass/slate sentry cloak
+    ctx.fillStyle = s.alert ? "#9e2a2b" : "#4a5759";
+    ctx.beginPath();
+    ctx.roundRect(x - 10, y - 24, 20, 22, 5);
+    ctx.fill();
+
+    // Hooded head
+    ctx.fillStyle = "#2b2d42";
+    ctx.beginPath();
+    ctx.arc(x, y - 30, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glowing visor
+    ctx.fillStyle = s.alert ? "#ff4d6d" : "#72efdd";
+    ctx.fillRect(x - 4, y - 31, 8, 2.5);
+
+    // Alert indicator when noise is excessive
+    if (s.alert) {
+      ctx.font = "bold 14px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ff4d6d";
+      ctx.fillText("!", x, y - 44);
     }
   }
 
