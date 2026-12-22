@@ -320,8 +320,34 @@ export class Game {
       // Keep player within the conservatory floor bounds
       this.player.x = Math.max(24, Math.min(this.width - 24, this.player.x));
       this.player.y = Math.max(360, Math.min(this.height - 20, this.player.y));
+      this.resolveCollisions();
       const moveNoise = this.player.sneaking ? 2 : 12;
       this.noiseLevel = Math.min(100, this.noiseLevel + moveNoise * dt);
+    }
+  }
+
+  resolveCollisions() {
+    const section = this.sections[this.currentSectionId];
+    const obstacles = [
+      { x: section.waterClock.x, y: section.waterClock.y, r: 20 },
+      { x: section.waterStation.x, y: section.waterStation.y, r: 26 },
+      ...section.vessels.map((v) => ({ x: v.x, y: v.y, r: 16 })),
+      ...section.gates
+        .filter((g) => !this.isGateOpen(g, section))
+        .map((g) => ({ x: g.x, y: g.y, r: 22 })),
+    ];
+
+    const playerRadius = 11;
+    for (const obs of obstacles) {
+      const dx = this.player.x - obs.x;
+      const dy = this.player.y - obs.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = playerRadius + obs.r;
+      if (dist < minDist && dist > 0.001) {
+        const push = minDist - dist;
+        this.player.x += (dx / dist) * push;
+        this.player.y += (dy / dist) * push;
+      }
     }
   }
 
