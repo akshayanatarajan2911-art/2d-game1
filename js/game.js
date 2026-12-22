@@ -33,6 +33,10 @@ export class Game {
         fernRatio: 0.75,
         waterStation: { x: 260, y: 425, label: "Mossy Fountain" },
         waterClock: { x: 185, y: 395, level: 0.85, cycleDuration: 24, label: "Grotto Clepsydra" },
+        vessels: [
+          { x: 120, y: 465, shape: "amphora", level: 0.25, target: 0.75, label: "Fern Amphora" },
+          { x: 315, y: 475, shape: "flask", level: 0.5, target: 0.5, label: "Moss Flask" },
+        ],
         gates: [
           { x: 920, y: 445, side: "right", target: "atrium", spawnX: 75, label: "To Sunlit Atrium" },
         ],
@@ -45,6 +49,10 @@ export class Game {
         fernRatio: 0.35,
         waterStation: { x: 480, y: 400, label: "Central Water Basin" },
         waterClock: { x: 555, y: 395, level: 1.0, cycleDuration: 30, label: "Atrium Clepsydra" },
+        vessels: [
+          { x: 410, y: 475, shape: "chalice", level: 0.0, target: 0.5, label: "Sunlit Chalice" },
+          { x: 550, y: 475, shape: "amphora", level: 0.75, target: 0.25, label: "Atrium Amphora" },
+        ],
         gates: [
           { x: 40, y: 445, side: "left", target: "grotto", spawnX: 885, label: "To Fern Grotto" },
           { x: 920, y: 445, side: "right", target: "pavilion", spawnX: 75, label: "To Orchid Pavilion" },
@@ -58,6 +66,10 @@ export class Game {
         fernRatio: 0.2,
         waterStation: { x: 690, y: 425, label: "Orchid Mist Station" },
         waterClock: { x: 775, y: 395, level: 0.7, cycleDuration: 20, label: "Pavilion Clepsydra" },
+        vessels: [
+          { x: 645, y: 475, shape: "flask", level: 0.25, target: 1.0, label: "Orchid Flask" },
+          { x: 835, y: 465, shape: "chalice", level: 0.5, target: 0.75, label: "Golden Chalice" },
+        ],
         gates: [
           { x: 40, y: 445, side: "left", target: "atrium", spawnX: 885, label: "To Sunlit Atrium" },
         ],
@@ -96,7 +108,9 @@ export class Game {
       const key = e.key.toLowerCase();
       this.keys.add(key);
       if (key === "e" || key === " ") {
-        this.interact();
+        this.interact(0.25);
+      } else if (key === "q" || key === "r") {
+        this.interact(-0.25);
       }
     });
 
@@ -219,12 +233,21 @@ export class Game {
     }
   }
 
-  interact() {
+  interact(delta = 0.25) {
     const section = this.sections[this.currentSectionId];
     const wc = section.waterClock;
-    if (Math.hypot(this.player.x - wc.x, this.player.y - wc.y) < 55) {
+    if (delta > 0 && Math.hypot(this.player.x - wc.x, this.player.y - wc.y) < 55) {
       wc.level = 1.0;
       this.ripples.push({ x: wc.x, y: wc.y - 20, r: 6, alpha: 0.9 });
+      return;
+    }
+
+    for (const v of section.vessels) {
+      if (Math.hypot(this.player.x - v.x, this.player.y - v.y) < 48) {
+        v.level = Math.max(0, Math.min(1, Math.round((v.level + delta) * 100) / 100));
+        this.ripples.push({ x: v.x, y: v.y - 14, r: 5, alpha: 0.85 });
+        return;
+      }
     }
   }
 
@@ -247,13 +270,23 @@ export class Game {
       }
     }
 
-    // Update status text for nearby water-clock, water station, or gate
+    // Update status text for nearby water-clock, vessel, water station, or gate
     const wc = section.waterClock;
     if (Math.hypot(this.player.x - wc.x, this.player.y - wc.y) < 55) {
       if (statusEl) {
         statusEl.textContent = `${wc.label}: ${Math.round(wc.level * 100)}% — Press E or Space to refill`;
       }
       return;
+    }
+
+    for (const v of section.vessels) {
+      if (Math.hypot(this.player.x - v.x, this.player.y - v.y) < 48) {
+        const calibrated = Math.abs(v.level - v.target) < 0.05 ? " ✓ Calibrated" : "";
+        if (statusEl) {
+          statusEl.textContent = `${v.label}: ${Math.round(v.level * 100)}% (Target ${Math.round(v.target * 100)}%)${calibrated} — E: Fill, Q: Drain`;
+        }
+        return;
+      }
     }
 
     const ws = section.waterStation;
@@ -278,6 +311,7 @@ export class Game {
     this.renderWalkwayAndWater();
     this.renderGatesAndStations();
     this.renderWaterClock();
+    this.renderVessels();
     this.renderPlantsAndFlowers();
     this.renderPlayer();
     this.renderMotes();
@@ -499,6 +533,48 @@ export class Game {
     ctx.moveTo(x, dialY);
     ctx.lineTo(x + Math.cos(handAngle) * 7, dialY + Math.sin(handAngle) * 7);
     ctx.stroke();
+  }
+
+  renderVessels() {
+    const { ctx } = this;
+    const vessels = this.sections[this.currentSectionId].vessels;
+
+    for (const v of vessels) {
+      const calibrated = Math.abs(v.level - v.target) < 0.05;
+      const w = v.shape === "chalice" ? 22 : v.shape === "flask" ? 20 : 18;
+      const h = 30;
+
+      // Vessel shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+      ctx.beginPath();
+      ctx.ellipse(v.x, v.y + 3, 12, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Vessel body
+      ctx.fillStyle = "rgba(195, 235, 240, 0.16)";
+      ctx.strokeStyle = calibrated ? "#72efdd" : "#d9b36c";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(v.x - w / 2, v.y - h, w, h, v.shape === "flask" ? 8 : 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Water fill inside vessel
+      if (v.level > 0) {
+        const fillH = Math.max(2, (h - 4) * v.level);
+        ctx.fillStyle = calibrated ? "rgba(114, 239, 221, 0.75)" : "rgba(64, 164, 200, 0.75)";
+        ctx.fillRect(v.x - w / 2 + 2, v.y - fillH - 2, w - 4, fillH);
+      }
+
+      // Target calibration mark
+      const targetY = v.y - 2 - (h - 4) * v.target;
+      ctx.strokeStyle = "#e8c574";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(v.x - w / 2 - 3, targetY);
+      ctx.lineTo(v.x + w / 2 + 3, targetY);
+      ctx.stroke();
+    }
   }
 
   renderPlantsAndFlowers() {
