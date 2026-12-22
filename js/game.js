@@ -7,6 +7,14 @@ export class Game {
 
     this.time = 0;
     this.mouse = { x: this.width / 2, y: this.height / 2, down: false };
+    this.keys = new Set();
+    this.player = {
+      x: this.width / 2,
+      y: 445,
+      speed: 190,
+      moving: false,
+      facing: 1,
+    };
     this.motes = [];
     this.plants = [];
     this.ripples = [];
@@ -34,6 +42,17 @@ export class Game {
 
     window.addEventListener("mouseup", () => {
       this.mouse.down = false;
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+        e.preventDefault();
+      }
+      this.keys.add(e.key.toLowerCase());
+    });
+
+    window.addEventListener("keyup", (e) => {
+      this.keys.delete(e.key.toLowerCase());
     });
   }
 
@@ -81,6 +100,7 @@ export class Game {
 
   update(dt) {
     this.time += dt;
+    this.updatePlayer(dt);
 
     for (const m of this.motes) {
       m.x += m.vx * dt + Math.sin(this.time + m.y * 0.02) * 6 * dt;
@@ -102,11 +122,39 @@ export class Game {
     }
   }
 
+  updatePlayer(dt) {
+    let dx = 0;
+    let dy = 0;
+
+    if (this.keys.has("arrowleft") || this.keys.has("a")) dx -= 1;
+    if (this.keys.has("arrowright") || this.keys.has("d")) dx += 1;
+    if (this.keys.has("arrowup") || this.keys.has("w")) dy -= 1;
+    if (this.keys.has("arrowdown") || this.keys.has("s")) dy += 1;
+
+    this.player.moving = dx !== 0 || dy !== 0;
+
+    if (this.player.moving) {
+      const len = Math.hypot(dx, dy);
+      dx /= len;
+      dy /= len;
+
+      if (dx !== 0) this.player.facing = dx > 0 ? 1 : -1;
+
+      this.player.x += dx * this.player.speed * dt;
+      this.player.y += dy * this.player.speed * dt;
+
+      // Keep player within the conservatory floor bounds
+      this.player.x = Math.max(24, Math.min(this.width - 24, this.player.x));
+      this.player.y = Math.max(360, Math.min(this.height - 20, this.player.y));
+    }
+  }
+
   render() {
     this.renderBackdrop();
     this.renderGlassWalls();
     this.renderWalkwayAndWater();
     this.renderPlantsAndFlowers();
+    this.renderPlayer();
     this.renderMotes();
     this.renderCursor();
   }
@@ -287,6 +335,40 @@ export class Game {
         ctx.fill();
       }
     }
+  }
+
+  renderPlayer() {
+    const { ctx, player, time } = this;
+    const bob = player.moving ? Math.abs(Math.sin(time * 10)) * 3 : 0;
+    const x = player.x;
+    const y = player.y - bob;
+
+    // Ground shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.beginPath();
+    ctx.ellipse(player.x, player.y + 4, 13, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Coat / body
+    ctx.fillStyle = "#3a6b54";
+    ctx.beginPath();
+    ctx.roundRect(x - 10, y - 24, 20, 22, 6);
+    ctx.fill();
+
+    // Head
+    ctx.fillStyle = "#f2d3b3";
+    ctx.beginPath();
+    ctx.arc(x, y - 30, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Botanist straw hat
+    ctx.fillStyle = "#d9b36c";
+    ctx.beginPath();
+    ctx.ellipse(x, y - 35, 14, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y - 36, 7.5, Math.PI, 0);
+    ctx.fill();
   }
 
   renderMotes() {
