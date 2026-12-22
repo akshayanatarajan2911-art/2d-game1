@@ -35,7 +35,11 @@ export class Game {
         fernRatio: 0.75,
         waterStation: { x: 260, y: 425, label: "Mossy Fountain" },
         waterClock: { x: 185, y: 395, level: 0.85, cycleDuration: 24, label: "Grotto Clepsydra" },
-        sentry: { x: 480, y: 410, minY: 375, maxY: 505, dir: 1, speed: 55, alert: false },
+        sentry: {
+          x: 480, y: 380, speed: 55, alert: false, detectionRadius: 95, facingY: 1,
+          route: [{ x: 480, y: 380 }, { x: 480, y: 500 }, { x: 380, y: 445 }, { x: 480, y: 445 }],
+          waypointIndex: 1,
+        },
         vessels: [
           { x: 120, y: 465, shape: "amphora", level: 0.25, target: 0.75, label: "Fern Amphora" },
           { x: 315, y: 475, shape: "flask", level: 0.5, target: 0.5, label: "Moss Flask" },
@@ -52,7 +56,11 @@ export class Game {
         fernRatio: 0.35,
         waterStation: { x: 480, y: 400, label: "Central Water Basin" },
         waterClock: { x: 555, y: 395, level: 1.0, cycleDuration: 30, label: "Atrium Clepsydra" },
-        sentry: { x: 480, y: 420, minY: 375, maxY: 505, dir: 1, speed: 60, alert: false },
+        sentry: {
+          x: 480, y: 380, speed: 60, alert: false, detectionRadius: 95, facingY: 1,
+          route: [{ x: 480, y: 380 }, { x: 480, y: 505 }, { x: 560, y: 445 }, { x: 400, y: 445 }],
+          waypointIndex: 1,
+        },
         vessels: [
           { x: 410, y: 475, shape: "chalice", level: 0.0, target: 0.5, label: "Sunlit Chalice" },
           { x: 550, y: 475, shape: "amphora", level: 0.75, target: 0.25, label: "Atrium Amphora" },
@@ -70,7 +78,11 @@ export class Game {
         fernRatio: 0.2,
         waterStation: { x: 690, y: 425, label: "Orchid Mist Station" },
         waterClock: { x: 775, y: 395, level: 0.7, cycleDuration: 20, label: "Pavilion Clepsydra" },
-        sentry: { x: 480, y: 400, minY: 375, maxY: 505, dir: -1, speed: 65, alert: false },
+        sentry: {
+          x: 480, y: 500, speed: 65, alert: false, detectionRadius: 95, facingY: -1,
+          route: [{ x: 480, y: 500 }, { x: 480, y: 380 }, { x: 580, y: 445 }, { x: 480, y: 445 }],
+          waypointIndex: 1,
+        },
         vessels: [
           { x: 645, y: 475, shape: "flask", level: 0.25, target: 1.0, label: "Orchid Flask" },
           { x: 835, y: 465, shape: "chalice", level: 0.5, target: 0.75, label: "Golden Chalice" },
@@ -230,9 +242,12 @@ export class Game {
 
   updateSentry(dt) {
     const s = this.sections[this.currentSectionId].sentry;
-    if (this.noiseLevel >= 65) {
+    const playerDist = Math.hypot(this.player.x - s.x, this.player.y - s.y);
+    const inDetectionZone = playerDist <= s.detectionRadius;
+
+    if (this.noiseLevel >= 65 || (inDetectionZone && this.noiseLevel > 25)) {
       s.alert = true;
-    } else if (this.noiseLevel < 35) {
+    } else if (this.noiseLevel < 35 && !inDetectionZone) {
       s.alert = false;
     }
 
@@ -243,17 +258,20 @@ export class Game {
       if (dist > 32) {
         s.x += (dx / dist) * (s.speed * 1.35) * dt;
         s.y += (dy / dist) * (s.speed * 1.35) * dt;
+        s.facingY = dy >= 0 ? 1 : -1;
       }
     } else {
-      // Return smoothly toward central walkway x=480 and patrol up/down
-      s.x += (480 - s.x) * 2 * dt;
-      s.y += s.dir * s.speed * dt;
-      if (s.y >= s.maxY) {
-        s.y = s.maxY;
-        s.dir = -1;
-      } else if (s.y <= s.minY) {
-        s.y = s.minY;
-        s.dir = 1;
+      // Follow waypoint patrol route
+      const target = s.route[s.waypointIndex];
+      const dx = target.x - s.x;
+      const dy = target.y - s.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 6) {
+        s.waypointIndex = (s.waypointIndex + 1) % s.route.length;
+      } else {
+        s.x += (dx / dist) * s.speed * dt;
+        s.y += (dy / dist) * s.speed * dt;
+        if (Math.abs(dy) > 0.1) s.facingY = dy >= 0 ? 1 : -1;
       }
     }
   }
@@ -753,15 +771,35 @@ export class Game {
   renderSentry() {
     const { ctx, time } = this;
     const s = this.sections[this.currentSectionId].sentry;
-    const bob = Math.abs(Math.sin(time * 7)) * 2;
+    const stride = Math.sin(time * (s.alert ? 12 : 8));
+    const bob = Math.abs(stride) * 2.5;
     const x = s.x;
     const y = s.y - bob;
+
+    // Detection zone on the floor
+    ctx.fillStyle = s.alert ? "rgba(255, 77, 109, 0.16)" : "rgba(114, 239, 221, 0.08)";
+    ctx.strokeStyle = s.alert ? "rgba(255, 77, 109, 0.45)" : "rgba(114, 239, 221, 0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(s.x, s.y + 4, s.detectionRadius, s.detectionRadius * 0.45, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
 
     // Shadow
     ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
     ctx.beginPath();
     ctx.ellipse(s.x, s.y + 4, 13, 5, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Animated walking legs
+    ctx.strokeStyle = "#2b2d42";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x - 4, y - 4);
+    ctx.lineTo(x - 4, y + 3 + stride * 3);
+    ctx.moveTo(x + 4, y - 4);
+    ctx.lineTo(x + 4, y + 3 - stride * 3);
+    ctx.stroke();
 
     // Brass/slate sentry cloak
     ctx.fillStyle = s.alert ? "#9e2a2b" : "#4a5759";
@@ -777,7 +815,7 @@ export class Game {
 
     // Glowing visor
     ctx.fillStyle = s.alert ? "#ff4d6d" : "#72efdd";
-    ctx.fillRect(x - 4, y - 31, 8, 2.5);
+    ctx.fillRect(x - 4, y - 31 + s.facingY * 1.5, 8, 2.5);
 
     // Alert indicator when noise is excessive
     if (s.alert) {
