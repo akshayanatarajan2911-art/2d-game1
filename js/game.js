@@ -25,6 +25,7 @@ export class Game {
     this.adjustCooldown = 0;
     this.noiseLevel = 0;
     this.contaminationTimer = 0;
+    this.sporeDrift = "Calm";
   }
 
   defineSections() {
@@ -203,6 +204,7 @@ export class Game {
       this.contaminationTimer = Math.max(0, this.contaminationTimer - dt);
     }
     this.updateNoiseMeter();
+    this.updateSporeDrift();
     this.updatePlayer(dt);
     this.updateContamination();
     this.updateSentry(dt);
@@ -210,8 +212,9 @@ export class Game {
     this.updateGateTimers(dt);
     this.checkGatesAndStations();
 
+    const driftMult = this.sporeDrift === "Dense" ? 2.2 : this.sporeDrift === "Swirling" ? 1.4 : 1.0;
     for (const m of this.motes) {
-      m.x += m.vx * dt + Math.sin(this.time + m.y * 0.02) * 6 * dt;
+      m.x += m.vx * driftMult * dt + Math.sin(this.time + m.y * 0.02) * 6 * driftMult * dt;
       m.y += m.vy * dt;
 
       if (m.y < -10) {
@@ -227,6 +230,15 @@ export class Game {
       rp.r += 45 * dt;
       rp.alpha -= 0.9 * dt;
       if (rp.alpha <= 0) this.ripples.splice(i, 1);
+    }
+  }
+
+  updateSporeDrift() {
+    const cycle = Math.floor(this.time / 12) % 3;
+    this.sporeDrift = cycle === 0 ? "Calm" : cycle === 1 ? "Swirling" : "Dense";
+    const sunStat = document.getElementById("stat-sunlight");
+    if (sunStat) {
+      sunStat.textContent = `✦ Spores: ${this.sporeDrift}`;
     }
   }
 
@@ -336,7 +348,8 @@ export class Game {
 
         if (calibrated) {
           if (gate.openTimer === undefined) gate.openTimer = 15.0;
-          gate.openTimer -= dt;
+          const drainRate = this.sporeDrift === "Dense" ? 2.0 : 1.0;
+          gate.openTimer -= dt * drainRate;
           if (gate.openTimer <= 0) {
             gate.openTimer = undefined;
             if (vessel) {
@@ -355,10 +368,12 @@ export class Game {
     const section = this.sections[this.currentSectionId];
     const wc = section.waterClock;
     const interactNoise = this.keys.has("shift") ? 8 : 35;
+    const stepScale = this.sporeDrift === "Dense" ? 0.5 : this.sporeDrift === "Swirling" ? 0.8 : 1.0;
+    const cooldown = this.sporeDrift === "Dense" ? 0.65 : 0.45;
 
     if (delta > 0 && Math.hypot(this.player.x - wc.x, this.player.y - wc.y) < 55) {
       wc.level = 1.0;
-      this.adjustCooldown = 0.45;
+      this.adjustCooldown = cooldown;
       this.noiseLevel = Math.min(100, this.noiseLevel + interactNoise);
       this.ripples.push({ x: wc.x, y: wc.y - 20, r: 6, alpha: 0.9 });
       return;
@@ -366,8 +381,9 @@ export class Game {
 
     for (const v of section.vessels) {
       if (Math.hypot(this.player.x - v.x, this.player.y - v.y) < 48) {
-        v.level = Math.max(0, Math.min(1, Math.round((v.level + delta) * 100) / 100));
-        this.adjustCooldown = 0.45;
+        const actualDelta = delta * stepScale;
+        v.level = Math.max(0, Math.min(1, Math.round((v.level + actualDelta) * 100) / 100));
+        this.adjustCooldown = cooldown;
         this.noiseLevel = Math.min(100, this.noiseLevel + interactNoise);
         this.ripples.push({ x: v.x, y: v.y - 14, r: 5, alpha: 0.85 });
         return;
