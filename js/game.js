@@ -38,7 +38,7 @@ export class Game {
           { x: 315, y: 475, shape: "flask", level: 0.5, target: 0.5, label: "Moss Flask" },
         ],
         gates: [
-          { x: 920, y: 445, side: "right", target: "atrium", spawnX: 75, label: "To Sunlit Atrium" },
+          { x: 920, y: 445, side: "right", target: "atrium", spawnX: 75, label: "To Sunlit Atrium", requiredVessel: "Fern Amphora" },
         ],
       },
       atrium: {
@@ -54,8 +54,8 @@ export class Game {
           { x: 550, y: 475, shape: "amphora", level: 0.75, target: 0.25, label: "Atrium Amphora" },
         ],
         gates: [
-          { x: 40, y: 445, side: "left", target: "grotto", spawnX: 885, label: "To Fern Grotto" },
-          { x: 920, y: 445, side: "right", target: "pavilion", spawnX: 75, label: "To Orchid Pavilion" },
+          { x: 40, y: 445, side: "left", target: "grotto", spawnX: 885, label: "To Fern Grotto", requiredVessel: "Sunlit Chalice" },
+          { x: 920, y: 445, side: "right", target: "pavilion", spawnX: 75, label: "To Orchid Pavilion", requiredVessel: "Atrium Amphora" },
         ],
       },
       pavilion: {
@@ -71,7 +71,7 @@ export class Game {
           { x: 835, y: 465, shape: "chalice", level: 0.5, target: 0.75, label: "Golden Chalice" },
         ],
         gates: [
-          { x: 40, y: 445, side: "left", target: "atrium", spawnX: 885, label: "To Sunlit Atrium" },
+          { x: 40, y: 445, side: "left", target: "atrium", spawnX: 885, label: "To Sunlit Atrium", requiredVessel: "Orchid Flask" },
         ],
       },
     };
@@ -255,11 +255,11 @@ export class Game {
     const section = this.sections[this.currentSectionId];
     const statusEl = document.getElementById("status-text");
 
-    // Check gate transitions
+    // Check gate transitions (only if matching vessel is calibrated)
     if (this.transitionCooldown <= 0) {
       for (const gate of section.gates) {
         const dist = Math.hypot(this.player.x - gate.x, this.player.y - gate.y);
-        if (dist < 28) {
+        if (dist < 28 && this.isGateOpen(gate, section)) {
           this.currentSectionId = gate.target;
           this.player.x = gate.spawnX;
           this.transitionCooldown = 0.6;
@@ -297,7 +297,12 @@ export class Game {
 
     for (const gate of section.gates) {
       if (Math.hypot(this.player.x - gate.x, this.player.y - gate.y) < 70) {
-        if (statusEl) statusEl.textContent = `${section.name} — Gate: ${gate.label}`;
+        const open = this.isGateOpen(gate, section);
+        if (statusEl) {
+          statusEl.textContent = open
+            ? `${section.name} — Gate Open: ${gate.label}`
+            : `${section.name} — Gate Locked: Calibrate ${gate.requiredVessel}`;
+        }
         return;
       }
     }
@@ -475,7 +480,8 @@ export class Game {
 
     // Gateways to connected greenhouse sections
     for (const gate of section.gates) {
-      ctx.strokeStyle = "#d9b36c";
+      const open = this.isGateOpen(gate, section);
+      ctx.strokeStyle = open ? "#72efdd" : "#8a6d3b";
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(gate.x, gate.y - 18, 18, Math.PI, 0, false);
@@ -484,10 +490,21 @@ export class Game {
       ctx.lineTo(gate.x - 18, gate.y + 8);
       ctx.stroke();
 
-      ctx.fillStyle = "rgba(232, 197, 116, 0.18)";
-      ctx.beginPath();
-      ctx.arc(gate.x, gate.y - 10, 14, 0, Math.PI * 2);
-      ctx.fill();
+      if (open) {
+        ctx.fillStyle = "rgba(114, 239, 221, 0.25)";
+        ctx.beginPath();
+        ctx.arc(gate.x, gate.y - 10, 14, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Locked iron bars
+        ctx.lineWidth = 2;
+        for (const bx of [-7, 0, 7]) {
+          ctx.beginPath();
+          ctx.moveTo(gate.x + bx, gate.y - 26);
+          ctx.lineTo(gate.x + bx, gate.y + 8);
+          ctx.stroke();
+        }
+      }
     }
   }
 
@@ -537,6 +554,12 @@ export class Game {
 
   isVesselCalibrated(vessel) {
     return Math.abs(vessel.level - vessel.target) <= 0.01;
+  }
+
+  isGateOpen(gate, section) {
+    if (!gate.requiredVessel) return true;
+    const vessel = section.vessels.find((v) => v.label === gate.requiredVessel);
+    return vessel ? this.isVesselCalibrated(vessel) : true;
   }
 
   renderVessels() {
