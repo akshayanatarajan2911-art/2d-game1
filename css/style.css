@@ -102,3 +102,67 @@ body {
   font-size: 0.82rem;
   color: var(--text-muted);
 }
+
+#screen-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 20, 16, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+#screen-overlay.hidden {
+  display: none;
+}
+
+.overlay-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-glass);
+  border-radius: 14px;
+  padding: 28px 36px;
+  text-align: center;
+  max-width: 420px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+.overlay-card h1 {
+  color: var(--accent-gold);
+  font-size: 1.5rem;
+  margin-bottom: 10px;
+}
+
+.overlay-card p {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+  margin-bottom: 20px;
+}
+
+.overlay-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.overlay-actions button {
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: 1px solid var(--border-glass);
+  background: #2d6a4f;
+  color: var(--text-main);
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.overlay-actions button:hover {
+  background: #40916c;
+}
+
+.overlay-actions button.hidden {
+  display: none;
+}

@@ -29,6 +29,7 @@ export class Game {
     this.contaminationTimer = 0;
     this.sporeDrift = "Calm";
     this.level = 1;
+    this.state = "start";
     this.sound = new SoundEngine();
     this.footstepTimer = 0;
   }
@@ -109,6 +110,70 @@ export class Game {
     this.bindEvents();
     this.spawnMotes(36);
     this.createBotanicals();
+    this.bindOverlayButtons();
+    this.showOverlay(
+      "Botanical Glass Conservatory",
+      "Calibrate the water vessels, time the gates, and sneak (Shift) past the sentries.",
+      "Enter Conservatory",
+      false
+    );
+  }
+
+  bindOverlayButtons() {
+    const primary = document.getElementById("btn-primary");
+    const secondary = document.getElementById("btn-secondary");
+    if (primary) {
+      primary.addEventListener("click", () => {
+        this.sound.unlock();
+        if (this.state === "start" || this.state === "paused") {
+          this.state = "playing";
+          this.hideOverlay();
+        } else {
+          this.restart();
+        }
+      });
+    }
+    if (secondary) {
+      secondary.addEventListener("click", () => {
+        this.sound.unlock();
+        this.restart();
+      });
+    }
+  }
+
+  showOverlay(title, message, primaryText, showRestart) {
+    const overlay = document.getElementById("screen-overlay");
+    const titleEl = document.getElementById("overlay-title");
+    const msgEl = document.getElementById("overlay-message");
+    const primary = document.getElementById("btn-primary");
+    const secondary = document.getElementById("btn-secondary");
+    if (!overlay) return;
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = message;
+    if (primary) primary.textContent = primaryText;
+    if (secondary) secondary.classList.toggle("hidden", !showRestart);
+    overlay.classList.remove("hidden");
+  }
+
+  hideOverlay() {
+    const overlay = document.getElementById("screen-overlay");
+    if (overlay) overlay.classList.add("hidden");
+  }
+
+  restart() {
+    this.level = 1;
+    this.time = 0;
+    this.noiseLevel = 0;
+    this.contaminationTimer = 0;
+    this.transitionCooldown = 0;
+    this.adjustCooldown = 0;
+    this.sections = this.defineSections();
+    this.currentSectionId = "atrium";
+    this.player.x = this.width / 2;
+    this.player.y = 445;
+    this.createBotanicals();
+    this.state = "playing";
+    this.hideOverlay();
   }
 
   bindEvents() {
@@ -138,6 +203,17 @@ export class Game {
       }
       const key = e.key.toLowerCase();
       this.keys.add(key);
+      if (key === "escape" || key === "p") {
+        if (this.state === "playing") {
+          this.state = "paused";
+          this.showOverlay("Paused", "Take a breath in the glasshouse.", "Resume", true);
+        } else if (this.state === "paused") {
+          this.state = "playing";
+          this.hideOverlay();
+        }
+        return;
+      }
+      if (this.state !== "playing") return;
       if (key === "e" || key === " ") {
         this.interact(0.25);
       } else if (key === "q" || key === "r") {
@@ -203,6 +279,7 @@ export class Game {
   }
 
   update(dt) {
+    if (this.state !== "playing") return;
     this.time += dt;
     if (this.transitionCooldown > 0) this.transitionCooldown -= dt;
     if (this.adjustCooldown > 0) this.adjustCooldown = Math.max(0, this.adjustCooldown - dt);
@@ -256,6 +333,16 @@ export class Game {
 
     if (solved === sections.length && this.level < 3) {
       this.advanceLevel();
+    } else if (solved === sections.length && this.level === 3) {
+      this.state = "victory";
+      const mins = String(Math.floor(this.time / 60)).padStart(2, "0");
+      const secs = String(Math.floor(this.time % 60)).padStart(2, "0");
+      this.showOverlay(
+        "Conservatory Restored!",
+        `All 3 levels completed in ${mins}:${secs}. The Glasshouse is in harmony.`,
+        "Play Again",
+        false
+      );
     }
   }
 
@@ -407,6 +494,16 @@ export class Game {
       const dx = this.player.x - s.x;
       const dy = this.player.y - s.y;
       const dist = Math.hypot(dx, dy);
+      if (dist < 22) {
+        this.state = "gameover";
+        this.showOverlay(
+          "Caught by Sentry!",
+          `You were spotted in ${this.sections[this.currentSectionId].name} on Level ${this.level}.`,
+          "Try Again",
+          false
+        );
+        return;
+      }
       if (dist > 32) {
         s.x += (dx / dist) * (s.speed * 1.35) * dt;
         s.y += (dy / dist) * (s.speed * 1.35) * dt;
