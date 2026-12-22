@@ -535,12 +535,16 @@ export class Game {
     ctx.stroke();
   }
 
+  isVesselCalibrated(vessel) {
+    return Math.abs(vessel.level - vessel.target) <= 0.01;
+  }
+
   renderVessels() {
     const { ctx } = this;
     const vessels = this.sections[this.currentSectionId].vessels;
 
     for (const v of vessels) {
-      const calibrated = Math.abs(v.level - v.target) < 0.05;
+      const calibrated = this.isVesselCalibrated(v);
       const w = v.shape === "chalice" ? 22 : v.shape === "flask" ? 20 : 18;
       const h = 30;
 
@@ -559,10 +563,21 @@ export class Game {
       ctx.fill();
       ctx.stroke();
 
+      // Graduation tick marks (25%, 50%, 75%)
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.3)";
+      ctx.lineWidth = 1;
+      for (const frac of [0.25, 0.5, 0.75]) {
+        const ty = v.y - 2 - (h - 4) * frac;
+        ctx.beginPath();
+        ctx.moveTo(v.x - w / 2 + 1, ty);
+        ctx.lineTo(v.x - w / 2 + 5, ty);
+        ctx.stroke();
+      }
+
       // Water fill inside vessel
       if (v.level > 0) {
         const fillH = Math.max(2, (h - 4) * v.level);
-        ctx.fillStyle = calibrated ? "rgba(114, 239, 221, 0.75)" : "rgba(64, 164, 200, 0.75)";
+        ctx.fillStyle = calibrated ? "rgba(114, 239, 221, 0.8)" : "rgba(64, 164, 200, 0.75)";
         ctx.fillRect(v.x - w / 2 + 2, v.y - fillH - 2, w - 4, fillH);
       }
 
@@ -571,9 +586,17 @@ export class Game {
       ctx.strokeStyle = "#e8c574";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(v.x - w / 2 - 3, targetY);
-      ctx.lineTo(v.x + w / 2 + 3, targetY);
+      ctx.moveTo(v.x - w / 2 - 4, targetY);
+      ctx.lineTo(v.x + w / 2 + 4, targetY);
       ctx.stroke();
+
+      // Visual indicator above vessel (percentage + ✓ or ▲/▼)
+      ctx.font = "600 10px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      const pct = `${Math.round(v.level * 100)}%`;
+      const indicator = calibrated ? "✓" : v.level < v.target ? "▲" : "▼";
+      ctx.fillStyle = calibrated ? "#72efdd" : "#e8c574";
+      ctx.fillText(`${pct} ${indicator}`, v.x, v.y - h - 6);
     }
   }
 
