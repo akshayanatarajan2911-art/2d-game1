@@ -13,6 +13,7 @@ export class Game {
       y: 445,
       speed: 190,
       moving: false,
+      sneaking: false,
       facing: 1,
     };
     this.motes = [];
@@ -231,6 +232,7 @@ export class Game {
     if (this.keys.has("arrowdown") || this.keys.has("s")) dy += 1;
 
     this.player.moving = dx !== 0 || dy !== 0;
+    this.player.sneaking = this.keys.has("shift");
 
     if (this.player.moving) {
       const len = Math.hypot(dx, dy);
@@ -239,13 +241,15 @@ export class Game {
 
       if (dx !== 0) this.player.facing = dx > 0 ? 1 : -1;
 
-      this.player.x += dx * this.player.speed * dt;
-      this.player.y += dy * this.player.speed * dt;
+      const moveSpeed = this.player.sneaking ? this.player.speed * 0.55 : this.player.speed;
+      this.player.x += dx * moveSpeed * dt;
+      this.player.y += dy * moveSpeed * dt;
 
       // Keep player within the conservatory floor bounds
       this.player.x = Math.max(24, Math.min(this.width - 24, this.player.x));
       this.player.y = Math.max(360, Math.min(this.height - 20, this.player.y));
-      this.noiseLevel = Math.min(100, this.noiseLevel + 12 * dt);
+      const moveNoise = this.player.sneaking ? 2 : 12;
+      this.noiseLevel = Math.min(100, this.noiseLevel + moveNoise * dt);
     }
   }
 
@@ -327,10 +331,12 @@ export class Game {
     if (this.adjustCooldown > 0) return;
     const section = this.sections[this.currentSectionId];
     const wc = section.waterClock;
+    const interactNoise = this.keys.has("shift") ? 8 : 35;
+
     if (delta > 0 && Math.hypot(this.player.x - wc.x, this.player.y - wc.y) < 55) {
       wc.level = 1.0;
       this.adjustCooldown = 0.45;
-      this.noiseLevel = Math.min(100, this.noiseLevel + 35);
+      this.noiseLevel = Math.min(100, this.noiseLevel + interactNoise);
       this.ripples.push({ x: wc.x, y: wc.y - 20, r: 6, alpha: 0.9 });
       return;
     }
@@ -339,7 +345,7 @@ export class Game {
       if (Math.hypot(this.player.x - v.x, this.player.y - v.y) < 48) {
         v.level = Math.max(0, Math.min(1, Math.round((v.level + delta) * 100) / 100));
         this.adjustCooldown = 0.45;
-        this.noiseLevel = Math.min(100, this.noiseLevel + 35);
+        this.noiseLevel = Math.min(100, this.noiseLevel + interactNoise);
         this.ripples.push({ x: v.x, y: v.y - 14, r: 5, alpha: 0.85 });
         return;
       }
@@ -837,9 +843,10 @@ export class Game {
 
   renderPlayer() {
     const { ctx, player, time } = this;
-    const bob = player.moving ? Math.abs(Math.sin(time * 10)) * 3 : 0;
+    const bob = player.moving ? Math.abs(Math.sin(time * (player.sneaking ? 6 : 10))) * (player.sneaking ? 1.5 : 3) : 0;
+    const crouch = player.sneaking ? 3 : 0;
     const x = player.x;
-    const y = player.y - bob;
+    const y = player.y - bob + crouch;
 
     // Ground shadow
     ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
