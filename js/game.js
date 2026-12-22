@@ -24,6 +24,7 @@ export class Game {
     this.transitionCooldown = 0;
     this.adjustCooldown = 0;
     this.noiseLevel = 0;
+    this.contaminationTimer = 0;
   }
 
   defineSections() {
@@ -36,6 +37,7 @@ export class Game {
         fernRatio: 0.75,
         waterStation: { x: 260, y: 425, label: "Mossy Fountain" },
         waterClock: { x: 185, y: 395, level: 0.85, cycleDuration: 24, label: "Grotto Clepsydra" },
+        contamination: { x: 355, y: 410, radius: 48, label: "Spore Miasma" },
         sentry: {
           x: 480, y: 380, speed: 55, alert: false, detectionRadius: 95, facingY: 1,
           route: [{ x: 480, y: 380 }, { x: 480, y: 500 }, { x: 380, y: 445 }, { x: 480, y: 445 }],
@@ -57,6 +59,7 @@ export class Game {
         fernRatio: 0.35,
         waterStation: { x: 480, y: 400, label: "Central Water Basin" },
         waterClock: { x: 555, y: 395, level: 1.0, cycleDuration: 30, label: "Atrium Clepsydra" },
+        contamination: { x: 615, y: 455, radius: 46, label: "Pollen Haze" },
         sentry: {
           x: 480, y: 380, speed: 60, alert: false, detectionRadius: 95, facingY: 1,
           route: [{ x: 480, y: 380 }, { x: 480, y: 505 }, { x: 560, y: 445 }, { x: 400, y: 445 }],
@@ -79,6 +82,7 @@ export class Game {
         fernRatio: 0.2,
         waterStation: { x: 690, y: 425, label: "Orchid Mist Station" },
         waterClock: { x: 775, y: 395, level: 0.7, cycleDuration: 20, label: "Pavilion Clepsydra" },
+        contamination: { x: 330, y: 455, radius: 50, label: "Toxic Mist" },
         sentry: {
           x: 480, y: 500, speed: 65, alert: false, detectionRadius: 95, facingY: -1,
           route: [{ x: 480, y: 500 }, { x: 480, y: 380 }, { x: 580, y: 445 }, { x: 480, y: 445 }],
@@ -195,8 +199,12 @@ export class Game {
     if (this.transitionCooldown > 0) this.transitionCooldown -= dt;
     if (this.adjustCooldown > 0) this.adjustCooldown = Math.max(0, this.adjustCooldown - dt);
     this.noiseLevel = Math.max(0, this.noiseLevel - 18 * dt);
+    if (this.contaminationTimer > 0) {
+      this.contaminationTimer = Math.max(0, this.contaminationTimer - dt);
+    }
     this.updateNoiseMeter();
     this.updatePlayer(dt);
+    this.updateContamination();
     this.updateSentry(dt);
     this.updateWaterClocks(dt);
     this.updateGateTimers(dt);
@@ -258,6 +266,13 @@ export class Game {
       this.player.y = Math.max(360, Math.min(this.height - 20, this.player.y));
       const moveNoise = this.player.sneaking ? 2 : 12;
       this.noiseLevel = Math.min(100, this.noiseLevel + moveNoise * dt);
+    }
+  }
+
+  updateContamination() {
+    const c = this.sections[this.currentSectionId].contamination;
+    if (c && Math.hypot(this.player.x - c.x, this.player.y - c.y) <= c.radius) {
+      this.contaminationTimer = 4.0;
     }
   }
 
@@ -336,7 +351,7 @@ export class Game {
   }
 
   interact(delta = 0.25) {
-    if (this.adjustCooldown > 0) return;
+    if (this.adjustCooldown > 0 || this.contaminationTimer > 0) return;
     const section = this.sections[this.currentSectionId];
     const wc = section.waterClock;
     const interactNoise = this.keys.has("shift") ? 8 : 35;
@@ -363,6 +378,13 @@ export class Game {
   checkGatesAndStations() {
     const section = this.sections[this.currentSectionId];
     const statusEl = document.getElementById("status-text");
+
+    if (this.contaminationTimer > 0) {
+      if (statusEl) {
+        statusEl.textContent = `Contaminated! Visibility & interaction impaired (${Math.ceil(this.contaminationTimer)}s)`;
+      }
+      return;
+    }
 
     // Check gate transitions (only if matching vessel is calibrated)
     if (this.transitionCooldown <= 0) {
@@ -423,6 +445,7 @@ export class Game {
     this.renderBackdrop();
     this.renderGlassWalls();
     this.renderWalkwayAndWater();
+    this.renderContaminationZone();
     this.renderGatesAndStations();
     this.renderWaterClock();
     this.renderVessels();
@@ -430,6 +453,7 @@ export class Game {
     this.renderSentry();
     this.renderPlayer();
     this.renderMotes();
+    this.renderContaminationOverlay();
     this.renderCursor();
   }
 
@@ -913,6 +937,37 @@ export class Game {
       ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
       ctx.stroke();
     }
+  }
+
+  renderContaminationZone() {
+    const { ctx, time } = this;
+    const c = this.sections[this.currentSectionId].contamination;
+    if (!c) return;
+
+    const pulse = 0.85 + 0.15 * Math.sin(time * 2.5);
+    const grad = ctx.createRadialGradient(c.x, c.y, 4, c.x, c.y, c.radius * pulse);
+    grad.addColorStop(0, "rgba(157, 78, 221, 0.45)");
+    grad.addColorStop(0.65, "rgba(123, 44, 191, 0.22)");
+    grad.addColorStop(1, "rgba(123, 44, 191, 0)");
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, c.radius * pulse, c.radius * 0.55 * pulse, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  renderContaminationOverlay() {
+    if (this.contaminationTimer <= 0) return;
+    const { ctx, width, height } = this;
+    const alpha = Math.min(0.55, (this.contaminationTimer / 4.0) * 0.55);
+    const vignette = ctx.createRadialGradient(
+      width / 2, height / 2, width * 0.18,
+      width / 2, height / 2, width * 0.65
+    );
+    vignette.addColorStop(0, `rgba(90, 24, 154, ${alpha * 0.25})`);
+    vignette.addColorStop(1, `rgba(36, 0, 70, ${alpha})`);
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, width, height);
   }
 
   renderCursor() {
