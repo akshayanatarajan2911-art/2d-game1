@@ -8,11 +8,14 @@ export class Game {
     this.time = 0;
     this.mouse = { x: this.width / 2, y: this.height / 2, down: false };
     this.motes = [];
+    this.plants = [];
+    this.ripples = [];
   }
 
   init() {
     this.bindEvents();
-    this.spawnMotes(28);
+    this.spawnMotes(36);
+    this.createBotanicals();
   }
 
   bindEvents() {
@@ -26,6 +29,7 @@ export class Game {
 
     this.canvas.addEventListener("mousedown", () => {
       this.mouse.down = true;
+      this.ripples.push({ x: this.mouse.x, y: this.mouse.y, r: 4, alpha: 0.7 });
     });
 
     window.addEventListener("mouseup", () => {
@@ -39,11 +43,40 @@ export class Game {
         x: Math.random() * this.width,
         y: Math.random() * this.height,
         r: 1.2 + Math.random() * 2.2,
-        vx: (Math.random() - 0.5) * 14,
-        vy: -6 - Math.random() * 12,
+        vx: (Math.random() - 0.5) * 12,
+        vy: -5 - Math.random() * 10,
         alpha: 0.25 + Math.random() * 0.55,
       });
     }
+  }
+
+  createBotanicals() {
+    const palette = ["#f28482", "#f6bd60", "#e5989b", "#b8e0d2", "#cdb4db", "#ffcad4"];
+    // Left and right garden beds flanking the water channels & central walkway
+    const beds = [
+      { xMin: 30, xMax: 255, yBase: 365 },
+      { xMin: 705, xMax: 930, yBase: 365 },
+    ];
+
+    for (const bed of beds) {
+      for (let x = bed.xMin; x <= bed.xMax; x += 28) {
+        const y = bed.yBase + (Math.random() * 95);
+        const type = Math.random() > 0.35 ? "flower" : "fern";
+        this.plants.push({
+          x: x + (Math.random() - 0.5) * 12,
+          y,
+          height: 28 + Math.random() * 44,
+          swayOffset: Math.random() * Math.PI * 2,
+          type,
+          petalColor: palette[Math.floor(Math.random() * palette.length)],
+          leafColor: type === "fern" ? "#2d6a4f" : "#40916c",
+          petals: 5 + Math.floor(Math.random() * 3),
+        });
+      }
+    }
+
+    // Sort by y for natural depth layering
+    this.plants.sort((a, b) => a.y - b.y);
   }
 
   update(dt) {
@@ -60,41 +93,204 @@ export class Game {
       if (m.x < -10) m.x = this.width + 10;
       if (m.x > this.width + 10) m.x = -10;
     }
+
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      const rp = this.ripples[i];
+      rp.r += 45 * dt;
+      rp.alpha -= 0.9 * dt;
+      if (rp.alpha <= 0) this.ripples.splice(i, 1);
+    }
   }
 
   render() {
-    const { ctx, width, height } = this;
+    this.renderBackdrop();
+    this.renderGlassWalls();
+    this.renderWalkwayAndWater();
+    this.renderPlantsAndFlowers();
+    this.renderMotes();
+    this.renderCursor();
+  }
 
-    // Sky / glasshouse backdrop
+  renderBackdrop() {
+    const { ctx, width, height } = this;
     const sky = ctx.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, "#19332a");
-    sky.addColorStop(0.65, "#234739");
-    sky.addColorStop(1, "#13261e");
+    sky.addColorStop(0, "#142b23");
+    sky.addColorStop(0.55, "#234a3c");
+    sky.addColorStop(1, "#102019");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
 
-    // Conservatory glass arches
-    ctx.strokeStyle = "rgba(190, 235, 205, 0.16)";
-    ctx.lineWidth = 3;
-    const archCount = 4;
+    // Soft diagonal sunbeams streaming through the glass roof
+    ctx.save();
+    const beamGrad = ctx.createLinearGradient(180, 0, 520, height);
+    beamGrad.addColorStop(0, "rgba(255, 240, 190, 0.14)");
+    beamGrad.addColorStop(1, "rgba(255, 240, 190, 0)");
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(160, 0);
+    ctx.lineTo(340, 0);
+    ctx.lineTo(640, height);
+    ctx.lineTo(380, height);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  renderGlassWalls() {
+    const { ctx, width, height } = this;
+    const horizonY = 330;
+    const archCount = 5;
     const archWidth = width / archCount;
+
+    // Translucent glass panes
+    ctx.fillStyle = "rgba(180, 230, 210, 0.05)";
+    ctx.fillRect(0, 0, width, horizonY);
+
+    // Ironwork arches & vertical mullions
+    ctx.strokeStyle = "rgba(185, 225, 200, 0.28)";
+    ctx.lineWidth = 3;
     for (let i = 0; i < archCount; i++) {
       const x = i * archWidth;
       ctx.beginPath();
-      ctx.moveTo(x, height - 110);
-      ctx.lineTo(x, 120);
-      ctx.arc(x + archWidth / 2, 120, archWidth / 2, Math.PI, 0, false);
-      ctx.lineTo(x + archWidth, height - 110);
+      ctx.moveTo(x, horizonY);
+      ctx.lineTo(x, 110);
+      ctx.arc(x + archWidth / 2, 110, archWidth / 2, Math.PI, 0, false);
+      ctx.lineTo(x + archWidth, horizonY);
       ctx.stroke();
+
+      // Horizontal glazing bars
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "rgba(185, 225, 200, 0.15)";
+      for (const barY of [165, 225, 285]) {
+        ctx.beginPath();
+        ctx.moveTo(x, barY);
+        ctx.lineTo(x + archWidth, barY);
+        ctx.stroke();
+      }
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(185, 225, 200, 0.28)";
     }
 
-    // Wooden conservatory bench / floor
-    ctx.fillStyle = "#2b1e16";
-    ctx.fillRect(0, height - 110, width, 110);
-    ctx.fillStyle = "#3d2a1e";
-    ctx.fillRect(0, height - 110, width, 10);
+    // Low brick/stone conservatory knee-wall
+    ctx.fillStyle = "#24332c";
+    ctx.fillRect(0, horizonY, width, 24);
+    ctx.fillStyle = "#354a40";
+    ctx.fillRect(0, horizonY, width, 4);
+  }
 
-    // Floating sunlit pollen motes
+  renderWalkwayAndWater() {
+    const { ctx, width, height } = this;
+    const topY = 354;
+
+    // Garden soil beds on left and right
+    ctx.fillStyle = "#231914";
+    ctx.fillRect(0, topY, width, height - topY);
+
+    // Left & Right Water Channels (perspective)
+    const drawChannel = (topLeft, topRight, botLeft, botRight) => {
+      const waterGrad = ctx.createLinearGradient(0, topY, 0, height);
+      waterGrad.addColorStop(0, "#1d4e5f");
+      waterGrad.addColorStop(1, "#123440");
+      ctx.fillStyle = waterGrad;
+      ctx.beginPath();
+      ctx.moveTo(topLeft, topY);
+      ctx.lineTo(topRight, topY);
+      ctx.lineTo(botRight, height);
+      ctx.lineTo(botLeft, height);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle animated water shimmer lines
+      ctx.strokeStyle = "rgba(170, 230, 245, 0.22)";
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 6; i++) {
+        const t = ((i / 6) + (this.time * 0.08)) % 1;
+        const y = topY + t * (height - topY);
+        const lx = topLeft + (botLeft - topLeft) * t;
+        const rx = topRight + (botRight - topRight) * t;
+        ctx.beginPath();
+        ctx.moveTo(lx + 6, y);
+        ctx.lineTo(rx - 6, y);
+        ctx.stroke();
+      }
+    };
+
+    drawChannel(320, 385, 210, 310);
+    drawChannel(575, 640, 650, 750);
+
+    // Central Stone Walkway (perspective)
+    const pathGrad = ctx.createLinearGradient(0, topY, 0, height);
+    pathGrad.addColorStop(0, "#6c757d");
+    pathGrad.addColorStop(1, "#495057");
+    ctx.fillStyle = pathGrad;
+    ctx.beginPath();
+    ctx.moveTo(395, topY);
+    ctx.lineTo(565, topY);
+    ctx.lineTo(640, height);
+    ctx.lineTo(320, height);
+    ctx.closePath();
+    ctx.fill();
+
+    // Stone paving joints
+    ctx.strokeStyle = "rgba(30, 35, 38, 0.45)";
+    ctx.lineWidth = 1.5;
+    for (let row = 1; row <= 6; row++) {
+      const t = row / 7;
+      const y = topY + t * (height - topY);
+      const lx = 395 + (320 - 395) * t;
+      const rx = 565 + (640 - 565) * t;
+      ctx.beginPath();
+      ctx.moveTo(lx, y);
+      ctx.lineTo(rx, y);
+      ctx.stroke();
+    }
+  }
+
+  renderPlantsAndFlowers() {
+    const { ctx } = this;
+
+    for (const p of this.plants) {
+      const sway = Math.sin(this.time * 1.6 + p.swayOffset) * 4;
+      const topX = p.x + sway;
+      const topY = p.y - p.height;
+
+      // Stem
+      ctx.strokeStyle = p.leafColor;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.quadraticCurveTo(p.x + sway * 0.4, p.y - p.height * 0.5, topX, topY);
+      ctx.stroke();
+
+      // Leaves
+      ctx.fillStyle = p.leafColor;
+      ctx.beginPath();
+      ctx.ellipse(p.x - 6 + sway * 0.3, p.y - p.height * 0.45, 7, 3.5, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(p.x + 6 + sway * 0.3, p.y - p.height * 0.55, 7, 3.5, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (p.type === "flower") {
+        // Petals
+        ctx.fillStyle = p.petalColor;
+        for (let i = 0; i < p.petals; i++) {
+          const angle = (i / p.petals) * Math.PI * 2 + this.time * 0.15;
+          const px = topX + Math.cos(angle) * 6;
+          const py = topY + Math.sin(angle) * 6;
+          ctx.beginPath();
+          ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Flower center
+        ctx.fillStyle = "#f4d35e";
+        ctx.beginPath();
+        ctx.arc(topX, topY, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  renderMotes() {
+    const { ctx } = this;
     for (const m of this.motes) {
       ctx.fillStyle = `rgba(232, 215, 145, ${m.alpha})`;
       ctx.beginPath();
@@ -102,7 +298,17 @@ export class Game {
       ctx.fill();
     }
 
-    // Subtle cursor reticle
+    for (const rp of this.ripples) {
+      ctx.strokeStyle = `rgba(170, 230, 245, ${rp.alpha})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  renderCursor() {
+    const { ctx } = this;
     ctx.strokeStyle = this.mouse.down
       ? "rgba(232, 197, 116, 0.9)"
       : "rgba(168, 218, 181, 0.5)";
