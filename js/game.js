@@ -26,6 +26,7 @@ export class Game {
     this.noiseLevel = 0;
     this.contaminationTimer = 0;
     this.sporeDrift = "Calm";
+    this.level = 1;
   }
 
   defineSections() {
@@ -243,8 +244,37 @@ export class Game {
     const solved = sections.filter((s) => this.isSectionSolved(s)).length;
     const dayStat = document.getElementById("stat-day");
     if (dayStat) {
-      dayStat.textContent = `Puzzles: ${solved}/${sections.length}`;
+      dayStat.textContent = `Lv.${this.level} • Puzzles: ${solved}/${sections.length}`;
     }
+
+    if (solved === sections.length && this.level < 3) {
+      this.advanceLevel();
+    }
+  }
+
+  advanceLevel() {
+    this.level += 1;
+    this.sections = this.defineSections();
+    const speedMult = this.level === 2 ? 1.25 : 1.45;
+    const detectBonus = this.level === 2 ? 10 : 20;
+
+    for (const s of Object.values(this.sections)) {
+      s.sentry.speed *= speedMult;
+      s.sentry.detectionRadius += detectBonus;
+      if (s.contamination) {
+        s.contamination.x = this.level === 2 ? 480 : 410;
+        s.contamination.radius += this.level === 2 ? 6 : 12;
+      }
+      for (const v of s.vessels) {
+        v.level = this.level === 2 ? 0.0 : 0.25;
+        v.target = v.target === 1.0 ? 0.5 : Math.min(1.0, v.target + 0.25);
+      }
+    }
+
+    this.currentSectionId = "atrium";
+    this.player.x = this.width / 2;
+    this.player.y = 445;
+    this.createBotanicals();
   }
 
   updateSporeDrift() {
@@ -361,7 +391,8 @@ export class Game {
         const calibrated = vessel ? this.isVesselCalibrated(vessel) : true;
 
         if (calibrated) {
-          if (gate.openTimer === undefined) gate.openTimer = 15.0;
+          const baseTime = this.level === 1 ? 15.0 : this.level === 2 ? 11.0 : 8.0;
+          if (gate.openTimer === undefined) gate.openTimer = baseTime;
           const drainRate = this.sporeDrift === "Dense" ? 2.0 : 1.0;
           gate.openTimer -= dt * drainRate;
           if (gate.openTimer <= 0) {
@@ -469,9 +500,9 @@ export class Game {
     }
 
     const sections = Object.values(this.sections);
-    if (sections.every((s) => this.isSectionSolved(s))) {
+    if (this.level === 3 && sections.every((s) => this.isSectionSolved(s))) {
       if (statusEl) {
-        statusEl.textContent = "All 3 Conservatory Puzzles Solved! The Glasshouse is in harmony.";
+        statusEl.textContent = "All 3 Conservatory Levels Mastered! The Glasshouse is in complete harmony.";
       }
       return;
     }
