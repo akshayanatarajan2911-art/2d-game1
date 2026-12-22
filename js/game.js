@@ -205,6 +205,7 @@ export class Game {
     }
     this.updateNoiseMeter();
     this.updateSporeDrift();
+    this.updatePuzzleProgress();
     this.updatePlayer(dt);
     this.updateContamination();
     this.updateSentry(dt);
@@ -230,6 +231,19 @@ export class Game {
       rp.r += 45 * dt;
       rp.alpha -= 0.9 * dt;
       if (rp.alpha <= 0) this.ripples.splice(i, 1);
+    }
+  }
+
+  isSectionSolved(section) {
+    return section.vessels.every((v) => this.isVesselCalibrated(v));
+  }
+
+  updatePuzzleProgress() {
+    const sections = Object.values(this.sections);
+    const solved = sections.filter((s) => this.isSectionSolved(s)).length;
+    const dayStat = document.getElementById("stat-day");
+    if (dayStat) {
+      dayStat.textContent = `Puzzles: ${solved}/${sections.length}`;
     }
   }
 
@@ -454,7 +468,15 @@ export class Game {
       }
     }
 
-    if (statusEl) statusEl.textContent = `${section.name} — Walk with WASD / Arrow keys.`;
+    const sections = Object.values(this.sections);
+    if (sections.every((s) => this.isSectionSolved(s))) {
+      if (statusEl) {
+        statusEl.textContent = "All 3 Conservatory Puzzles Solved! The Glasshouse is in harmony.";
+      }
+      return;
+    }
+
+    if (statusEl) statusEl.textContent = `${section.name} — Walk with WASD / Arrow keys (Hold Shift to sneak).`;
   }
 
   render() {
