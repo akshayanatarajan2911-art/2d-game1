@@ -35,8 +35,10 @@ body {
 #hud-top,
 #hud-bottom {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 10px 16px;
   background: var(--bg-panel);
   border: 1px solid var(--border-glass);
@@ -165,4 +167,23 @@ body {
 
 .overlay-actions button.hidden {
   display: none;
+}
+
+@media (max-width: 720px) {
+  #game-wrapper {
+    padding: 8px;
+  }
+  #hud-top,
+  #hud-bottom {
+    font-size: 0.78rem;
+    padding: 8px 12px;
+  }
+  .hud-stats {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .overlay-card {
+    padding: 20px;
+    margin: 12px;
+  }
 }
