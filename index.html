@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Botanical Glass Conservatory</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <header id="hud-top">
+      <div class="hud-title">Botanical Glass Conservatory</div>
+      <div class="hud-stats">
+        <span id="stat-day">Day 1</span>
+        <span id="stat-sunlight">☀ 100%</span>
+        <span id="stat-water">💧 100%</span>
+      </div>
+    </header>
+
+    <main id="canvas-container">
+      <canvas id="game-canvas" width="960" height="540"></canvas>
+    </main>
+
+    <footer id="hud-bottom">
+      <span id="status-text">Welcome to the Conservatory. Move mouse to inspect, click to interact.</span>
+      <span id="fps-counter">FPS: --</span>
+    </footer>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
