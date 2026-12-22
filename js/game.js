@@ -697,8 +697,9 @@ export class Game {
 
     // Soft diagonal sunbeams streaming through the glass roof
     ctx.save();
+    const beamPulse = 0.12 + 0.04 * Math.sin(this.time * 0.8);
     const beamGrad = ctx.createLinearGradient(180, 0, 520, height);
-    beamGrad.addColorStop(0, "rgba(255, 240, 190, 0.14)");
+    beamGrad.addColorStop(0, `rgba(255, 240, 190, ${beamPulse})`);
     beamGrad.addColorStop(1, "rgba(255, 240, 190, 0)");
     ctx.fillStyle = beamGrad;
     ctx.beginPath();
@@ -706,6 +707,15 @@ export class Game {
     ctx.lineTo(340, 0);
     ctx.lineTo(640, height);
     ctx.lineTo(380, height);
+    ctx.closePath();
+    ctx.fill();
+
+    // Secondary soft sunbeam
+    ctx.beginPath();
+    ctx.moveTo(520, 0);
+    ctx.lineTo(640, 0);
+    ctx.lineTo(880, height);
+    ctx.lineTo(710, height);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
@@ -717,9 +727,22 @@ export class Game {
     const archCount = 5;
     const archWidth = width / archCount;
 
-    // Translucent glass panes
+    // Translucent glass panes + diagonal glass reflections
     ctx.fillStyle = "rgba(180, 230, 210, 0.05)";
     ctx.fillRect(0, 0, width, horizonY);
+
+    ctx.save();
+    ctx.fillStyle = "rgba(220, 250, 240, 0.05)";
+    for (let gx = 40; gx < width; gx += 190) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 20);
+      ctx.lineTo(gx + 36, 20);
+      ctx.lineTo(gx - 24, horizonY);
+      ctx.lineTo(gx - 60, horizonY);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
 
     // Ironwork arches & vertical mullions
     ctx.strokeStyle = "rgba(185, 225, 200, 0.28)";
@@ -775,17 +798,18 @@ export class Game {
       ctx.closePath();
       ctx.fill();
 
-      // Subtle animated water shimmer lines
-      ctx.strokeStyle = "rgba(170, 230, 245, 0.22)";
+      // Subtle animated water shimmer & caustic sparkles
+      ctx.strokeStyle = "rgba(170, 230, 245, 0.25)";
       ctx.lineWidth = 1.5;
       for (let i = 0; i < 6; i++) {
         const t = ((i / 6) + (this.time * 0.08)) % 1;
         const y = topY + t * (height - topY);
         const lx = topLeft + (botLeft - topLeft) * t;
         const rx = topRight + (botRight - topRight) * t;
+        const wave = Math.sin(this.time * 2.2 + i) * 4;
         ctx.beginPath();
-        ctx.moveTo(lx + 6, y);
-        ctx.lineTo(rx - 6, y);
+        ctx.moveTo(lx + 6 + wave, y);
+        ctx.lineTo(rx - 6 + wave, y);
         ctx.stroke();
       }
     };
@@ -1004,7 +1028,8 @@ export class Game {
     const { ctx } = this;
 
     for (const p of this.plants) {
-      const sway = Math.sin(this.time * 1.6 + p.swayOffset) * 4;
+      const gust = Math.sin(this.time * 0.7) * 2.5;
+      const sway = Math.sin(this.time * 1.6 + p.swayOffset) * 4.5 + gust;
       const topX = p.x + sway;
       const topY = p.y - p.height;
 
