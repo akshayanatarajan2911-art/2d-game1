@@ -1,3 +1,5 @@
+import { SoundEngine } from "./audio.js";
+
 export class Game {
   constructor(canvas, ctx) {
     this.canvas = canvas;
@@ -27,6 +29,8 @@ export class Game {
     this.contaminationTimer = 0;
     this.sporeDrift = "Calm";
     this.level = 1;
+    this.sound = new SoundEngine();
+    this.footstepTimer = 0;
   }
 
   defineSections() {
@@ -117,6 +121,7 @@ export class Game {
     });
 
     this.canvas.addEventListener("mousedown", () => {
+      this.sound.unlock();
       this.mouse.down = true;
       this.noiseLevel = Math.min(100, this.noiseLevel + 20);
       this.ripples.push({ x: this.mouse.x, y: this.mouse.y, r: 4, alpha: 0.7 });
@@ -127,6 +132,7 @@ export class Game {
     });
 
     window.addEventListener("keydown", (e) => {
+      this.sound.unlock();
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
         e.preventDefault();
       }
@@ -344,6 +350,12 @@ export class Game {
       this.resolveCollisions();
       const moveNoise = this.player.sneaking ? 2 : 12;
       this.noiseLevel = Math.min(100, this.noiseLevel + moveNoise * dt);
+
+      this.footstepTimer -= dt;
+      if (this.footstepTimer <= 0) {
+        this.sound.playFootstep(this.player.sneaking);
+        this.footstepTimer = this.player.sneaking ? 0.5 : 0.34;
+      }
     }
   }
 
@@ -385,6 +397,7 @@ export class Game {
     const inDetectionZone = playerDist <= s.detectionRadius;
 
     if (this.noiseLevel >= 65 || (inDetectionZone && this.noiseLevel > 25)) {
+      if (!s.alert) this.sound.playAlert();
       s.alert = true;
     } else if (this.noiseLevel < 35 && !inDetectionZone) {
       s.alert = false;
@@ -467,6 +480,7 @@ export class Game {
       wc.level = 1.0;
       this.adjustCooldown = cooldown;
       this.noiseLevel = Math.min(100, this.noiseLevel + interactNoise);
+      this.sound.playWater(true);
       this.ripples.push({ x: wc.x, y: wc.y - 20, r: 6, alpha: 0.9 });
       return;
     }
@@ -477,6 +491,7 @@ export class Game {
         v.level = Math.max(0, Math.min(1, Math.round((v.level + actualDelta) * 100) / 100));
         this.adjustCooldown = cooldown;
         this.noiseLevel = Math.min(100, this.noiseLevel + interactNoise);
+        this.sound.playWater(delta > 0);
         this.ripples.push({ x: v.x, y: v.y - 14, r: 5, alpha: 0.85 });
         return;
       }
