@@ -53,8 +53,31 @@ body {
 
 .hud-stats {
   display: flex;
+  align-items: center;
   gap: 16px;
   color: var(--text-muted);
+}
+
+.noise-meter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.noise-bar-bg {
+  width: 80px;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid var(--border-glass);
+}
+
+#noise-bar-fill {
+  width: 0%;
+  height: 100%;
+  background: #72efdd;
+  transition: width 0.08s linear, background-color 0.2s ease;
 }
 
 #canvas-container {

@@ -186,6 +186,7 @@ export class Game {
     if (this.transitionCooldown > 0) this.transitionCooldown -= dt;
     if (this.adjustCooldown > 0) this.adjustCooldown = Math.max(0, this.adjustCooldown - dt);
     this.noiseLevel = Math.max(0, this.noiseLevel - 18 * dt);
+    this.updateNoiseMeter();
     this.updatePlayer(dt);
     this.updateSentry(dt);
     this.updateWaterClocks(dt);
@@ -210,6 +211,14 @@ export class Game {
       rp.alpha -= 0.9 * dt;
       if (rp.alpha <= 0) this.ripples.splice(i, 1);
     }
+  }
+
+  updateNoiseMeter() {
+    const fill = document.getElementById("noise-bar-fill");
+    if (!fill) return;
+    fill.style.width = `${Math.round(this.noiseLevel)}%`;
+    fill.style.backgroundColor =
+      this.noiseLevel >= 65 ? "#ff4d6d" : this.noiseLevel >= 35 ? "#e8c574" : "#72efdd";
   }
 
   updatePlayer(dt) {
