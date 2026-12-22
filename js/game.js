@@ -21,6 +21,7 @@ export class Game {
     this.sections = this.defineSections();
     this.currentSectionId = "atrium";
     this.transitionCooldown = 0;
+    this.adjustCooldown = 0;
   }
 
   defineSections() {
@@ -166,8 +167,10 @@ export class Game {
   update(dt) {
     this.time += dt;
     if (this.transitionCooldown > 0) this.transitionCooldown -= dt;
+    if (this.adjustCooldown > 0) this.adjustCooldown = Math.max(0, this.adjustCooldown - dt);
     this.updatePlayer(dt);
     this.updateWaterClocks(dt);
+    this.updateGateTimers(dt);
     this.checkGatesAndStations();
 
     for (const m of this.motes) {
@@ -233,11 +236,35 @@ export class Game {
     }
   }
 
+  updateGateTimers(dt) {
+    for (const section of Object.values(this.sections)) {
+      for (const gate of section.gates) {
+        const vessel = section.vessels.find((v) => v.label === gate.requiredVessel);
+        const calibrated = vessel ? this.isVesselCalibrated(vessel) : true;
+
+        if (calibrated) {
+          if (gate.openTimer === undefined) gate.openTimer = 15.0;
+          gate.openTimer -= dt;
+          if (gate.openTimer <= 0) {
+            gate.openTimer = undefined;
+            if (vessel) {
+              vessel.level = Math.max(0, Math.round((vessel.level - 0.25) * 100) / 100);
+            }
+          }
+        } else {
+          gate.openTimer = undefined;
+        }
+      }
+    }
+  }
+
   interact(delta = 0.25) {
+    if (this.adjustCooldown > 0) return;
     const section = this.sections[this.currentSectionId];
     const wc = section.waterClock;
     if (delta > 0 && Math.hypot(this.player.x - wc.x, this.player.y - wc.y) < 55) {
       wc.level = 1.0;
+      this.adjustCooldown = 0.45;
       this.ripples.push({ x: wc.x, y: wc.y - 20, r: 6, alpha: 0.9 });
       return;
     }
@@ -245,6 +272,7 @@ export class Game {
     for (const v of section.vessels) {
       if (Math.hypot(this.player.x - v.x, this.player.y - v.y) < 48) {
         v.level = Math.max(0, Math.min(1, Math.round((v.level + delta) * 100) / 100));
+        this.adjustCooldown = 0.45;
         this.ripples.push({ x: v.x, y: v.y - 14, r: 5, alpha: 0.85 });
         return;
       }
@@ -495,6 +523,13 @@ export class Game {
         ctx.beginPath();
         ctx.arc(gate.x, gate.y - 10, 14, 0, Math.PI * 2);
         ctx.fill();
+
+        if (gate.openTimer !== undefined) {
+          ctx.font = "600 11px 'Segoe UI', sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#72efdd";
+          ctx.fillText(`${Math.ceil(gate.openTimer)}s`, gate.x, gate.y - 42);
+        }
       } else {
         // Locked iron bars
         ctx.lineWidth = 2;
@@ -620,6 +655,14 @@ export class Game {
       const indicator = calibrated ? "✓" : v.level < v.target ? "▲" : "▼";
       ctx.fillStyle = calibrated ? "#72efdd" : "#e8c574";
       ctx.fillText(`${pct} ${indicator}`, v.x, v.y - h - 6);
+
+      // Adjustment cooldown bar when player is near and adjusting
+      if (this.adjustCooldown > 0 && Math.hypot(this.player.x - v.x, this.player.y - v.y) < 48) {
+        const barW = 24;
+        const frac = this.adjustCooldown / 0.45;
+        ctx.fillStyle = "rgba(232, 197, 116, 0.85)";
+        ctx.fillRect(v.x - barW / 2, v.y + 8, barW * frac, 3);
+      }
     }
   }
 
