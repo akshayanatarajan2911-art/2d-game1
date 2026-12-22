@@ -18,6 +18,48 @@ export class Game {
     this.motes = [];
     this.plants = [];
     this.ripples = [];
+    this.sections = this.defineSections();
+    this.currentSectionId = "atrium";
+    this.transitionCooldown = 0;
+  }
+
+  defineSections() {
+    return {
+      grotto: {
+        name: "Fern Grotto",
+        skyTop: "#0e221d",
+        skyMid: "#183a30",
+        palette: ["#74c69d", "#95d5b2", "#b8e0d2"],
+        fernRatio: 0.75,
+        waterStation: { x: 260, y: 425, label: "Mossy Fountain" },
+        gates: [
+          { x: 920, y: 445, side: "right", target: "atrium", spawnX: 75, label: "To Sunlit Atrium" },
+        ],
+      },
+      atrium: {
+        name: "Sunlit Atrium",
+        skyTop: "#142b23",
+        skyMid: "#234a3c",
+        palette: ["#f28482", "#f6bd60", "#e5989b", "#b8e0d2"],
+        fernRatio: 0.35,
+        waterStation: { x: 480, y: 400, label: "Central Water Basin" },
+        gates: [
+          { x: 40, y: 445, side: "left", target: "grotto", spawnX: 885, label: "To Fern Grotto" },
+          { x: 920, y: 445, side: "right", target: "pavilion", spawnX: 75, label: "To Orchid Pavilion" },
+        ],
+      },
+      pavilion: {
+        name: "Orchid Pavilion",
+        skyTop: "#1f2a1d",
+        skyMid: "#364a2e",
+        palette: ["#cdb4db", "#ffafcc", "#f6bd60", "#ffcad4"],
+        fernRatio: 0.2,
+        waterStation: { x: 690, y: 425, label: "Orchid Mist Station" },
+        gates: [
+          { x: 40, y: 445, side: "left", target: "atrium", spawnX: 885, label: "To Sunlit Atrium" },
+        ],
+      },
+    };
   }
 
   init() {
@@ -70,17 +112,19 @@ export class Game {
   }
 
   createBotanicals() {
-    const palette = ["#f28482", "#f6bd60", "#e5989b", "#b8e0d2", "#cdb4db", "#ffcad4"];
+    this.plants = [];
+    const section = this.sections[this.currentSectionId];
+    const palette = section.palette;
     // Left and right garden beds flanking the water channels & central walkway
     const beds = [
-      { xMin: 30, xMax: 255, yBase: 365 },
-      { xMin: 705, xMax: 930, yBase: 365 },
+      { xMin: 55, xMax: 255, yBase: 365 },
+      { xMin: 705, xMax: 905, yBase: 365 },
     ];
 
     for (const bed of beds) {
       for (let x = bed.xMin; x <= bed.xMax; x += 28) {
         const y = bed.yBase + (Math.random() * 95);
-        const type = Math.random() > 0.35 ? "flower" : "fern";
+        const type = Math.random() > section.fernRatio ? "flower" : "fern";
         this.plants.push({
           x: x + (Math.random() - 0.5) * 12,
           y,
@@ -100,7 +144,9 @@ export class Game {
 
   update(dt) {
     this.time += dt;
+    if (this.transitionCooldown > 0) this.transitionCooldown -= dt;
     this.updatePlayer(dt);
+    this.checkGatesAndStations();
 
     for (const m of this.motes) {
       m.x += m.vx * dt + Math.sin(this.time + m.y * 0.02) * 6 * dt;
@@ -149,10 +195,47 @@ export class Game {
     }
   }
 
+  checkGatesAndStations() {
+    const section = this.sections[this.currentSectionId];
+    const statusEl = document.getElementById("status-text");
+
+    // Check gate transitions
+    if (this.transitionCooldown <= 0) {
+      for (const gate of section.gates) {
+        const dist = Math.hypot(this.player.x - gate.x, this.player.y - gate.y);
+        if (dist < 28) {
+          this.currentSectionId = gate.target;
+          this.player.x = gate.spawnX;
+          this.transitionCooldown = 0.6;
+          this.createBotanicals();
+          if (statusEl) statusEl.textContent = `Entered ${this.sections[this.currentSectionId].name}.`;
+          return;
+        }
+      }
+    }
+
+    // Update status text for nearby water station or gate
+    const ws = section.waterStation;
+    if (Math.hypot(this.player.x - ws.x, this.player.y - ws.y) < 48) {
+      if (statusEl) statusEl.textContent = `${section.name} — Near ${ws.label}`;
+      return;
+    }
+
+    for (const gate of section.gates) {
+      if (Math.hypot(this.player.x - gate.x, this.player.y - gate.y) < 70) {
+        if (statusEl) statusEl.textContent = `${section.name} — Gate: ${gate.label}`;
+        return;
+      }
+    }
+
+    if (statusEl) statusEl.textContent = `${section.name} — Walk with WASD / Arrow keys.`;
+  }
+
   render() {
     this.renderBackdrop();
     this.renderGlassWalls();
     this.renderWalkwayAndWater();
+    this.renderGatesAndStations();
     this.renderPlantsAndFlowers();
     this.renderPlayer();
     this.renderMotes();
@@ -161,9 +244,10 @@ export class Game {
 
   renderBackdrop() {
     const { ctx, width, height } = this;
+    const section = this.sections[this.currentSectionId];
     const sky = ctx.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, "#142b23");
-    sky.addColorStop(0.55, "#234a3c");
+    sky.addColorStop(0, section.skyTop);
+    sky.addColorStop(0.55, section.skyMid);
     sky.addColorStop(1, "#102019");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
@@ -291,6 +375,43 @@ export class Game {
       ctx.moveTo(lx, y);
       ctx.lineTo(rx, y);
       ctx.stroke();
+    }
+
+    // Horizontal cross-pathway connecting gates & water stations
+    ctx.fillStyle = "rgba(95, 105, 112, 0.65)";
+    ctx.fillRect(0, 430, width, 34);
+  }
+
+  renderGatesAndStations() {
+    const { ctx } = this;
+    const section = this.sections[this.currentSectionId];
+
+    // Water Station (stone basin with glowing water)
+    const ws = section.waterStation;
+    ctx.fillStyle = "#5c676d";
+    ctx.beginPath();
+    ctx.ellipse(ws.x, ws.y, 26, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#2b7a91";
+    ctx.beginPath();
+    ctx.ellipse(ws.x, ws.y - 2, 20, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Gateways to connected greenhouse sections
+    for (const gate of section.gates) {
+      ctx.strokeStyle = "#d9b36c";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(gate.x, gate.y - 18, 18, Math.PI, 0, false);
+      ctx.lineTo(gate.x + 18, gate.y + 8);
+      ctx.moveTo(gate.x - 18, gate.y - 18);
+      ctx.lineTo(gate.x - 18, gate.y + 8);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(232, 197, 116, 0.18)";
+      ctx.beginPath();
+      ctx.arc(gate.x, gate.y - 10, 14, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
