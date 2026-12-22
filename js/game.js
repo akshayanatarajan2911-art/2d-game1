@@ -139,14 +139,22 @@ export class Game {
   }
 
   spawnMotes(count) {
+    const sporeColors = [
+      "114, 239, 221", // bioluminescent cyan
+      "184, 224, 210", // soft mint
+      "232, 215, 145", // warm pollen gold
+    ];
     for (let i = 0; i < count; i++) {
       this.motes.push({
         x: Math.random() * this.width,
         y: Math.random() * this.height,
-        r: 1.2 + Math.random() * 2.2,
-        vx: (Math.random() - 0.5) * 12,
-        vy: -5 - Math.random() * 10,
-        alpha: 0.25 + Math.random() * 0.55,
+        r: 1.8 + Math.random() * 2.6,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -4 - Math.random() * 9,
+        alpha: 0.3 + Math.random() * 0.5,
+        phase: Math.random() * Math.PI * 2,
+        pulseSpeed: 1.2 + Math.random() * 1.8,
+        color: sporeColors[Math.floor(Math.random() * sporeColors.length)],
       });
     }
   }
@@ -877,11 +885,24 @@ export class Game {
   }
 
   renderMotes() {
-    const { ctx } = this;
+    const { ctx, time } = this;
     for (const m of this.motes) {
-      ctx.fillStyle = `rgba(232, 215, 145, ${m.alpha})`;
+      const pulse = 0.65 + 0.35 * Math.sin(time * m.pulseSpeed + m.phase);
+      const a = m.alpha * pulse;
+
+      // Soft outer bioluminescent glow
+      const glow = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r * 3.5);
+      glow.addColorStop(0, `rgba(${m.color}, ${a})`);
+      glow.addColorStop(1, `rgba(${m.color}, 0)`);
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.arc(m.x, m.y, m.r * 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bright spore core
+      ctx.fillStyle = `rgba(255, 255, 255, ${a * 0.9})`;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r * 0.55, 0, Math.PI * 2);
       ctx.fill();
     }
 
